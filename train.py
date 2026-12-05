@@ -21,6 +21,7 @@ from PIL import Image
 
 from config import GUSLConfig
 from pipeline import GUSLDehazePipeline
+from pipeline_proposed import GUSLGridDehazePipeline
 
 def compute_psnr(img1: np.ndarray, img2: np.ndarray) -> float:
     """Compute PSNR between two images in [0, 1]."""
@@ -280,6 +281,9 @@ def main():
     parser.add_argument("--data_dir", type=str, default="", help="Path to RESIDE or custom dataset folder")
     parser.add_argument("--subset", type=str, default="its", choices=["its", "ots", "custom"], help="Dataset subset")
     parser.add_argument("--num_samples", type=int, default=100, help="Number of training samples to load")
+    parser.add_argument("--num_test", type=int, default=100, help="Number of held-out test samples (scene-level split)")
+    parser.add_argument("--manifest", type=str, default="split_manifest.json", help="Path to save train/test split manifest")
+    parser.add_argument("--proposed", action="store_true", help="Train proposed GUSLGridDehazePipeline (Green-CSIG)")
     parser.add_argument("--smoke_test", action="store_true", help="Run end-to-end smoke test on synthetic data")
     parser.add_argument("--output_model", type=str, default="gusl_model.pkl", help="Save path for trained pipeline")
     parser.add_argument("--evaluate_only", type=str, default="", help="Path to pre-trained model for evaluation")
@@ -303,13 +307,23 @@ def main():
         pipeline.save(args.output_model)
     else:
         print(f"Loading data from {args.data_dir} ({args.subset})...")
-        hazy_imgs, clear_imgs, betas = load_reside_pairs(args.data_dir, subset=args.subset, max_count=args.num_samples)
-        split_idx = int(0.85 * len(hazy_imgs))
-        train_hazy, train_clear = hazy_imgs[:split_idx], clear_imgs[:split_idx]
-        train_betas = betas[:split_idx] if betas else None
-        test_hazy, test_clear = hazy_imgs[split_idx:], clear_imgs[split_idx:]
+        if args.subset == "its":
+            train_hazy, train_clear, train_betas, test_hazy, test_clear, _ = load_reside_scene_split(
+                args.data_dir,
+                train_count=args.num_samples,
+                test_count=args.num_test,
+                seed=42,
+                manifest_path=args.manifest,
+            )
+        else:
+            hazy_imgs, clear_imgs, betas = load_reside_pairs(args.data_dir, subset=args.subset, max_count=args.num_samples)
+            split_idx = int(0.85 * len(hazy_imgs))
+            train_hazy, train_clear = hazy_imgs[:split_idx], clear_imgs[:split_idx]
+            train_betas = betas[:split_idx] if betas else None
+            test_hazy, test_clear = hazy_imgs[split_idx:], clear_imgs[split_idx:]
 
-        pipeline = GUSLDehazePipeline(config)
+        pipeline_cls = GUSLGridDehazePipeline if args.proposed else GUSLDehazePipeline
+        pipeline = pipeline_cls(config)
         pipeline.fit(train_hazy, train_clear, gt_betas=train_betas)
         pipeline.save(args.output_model)
 
