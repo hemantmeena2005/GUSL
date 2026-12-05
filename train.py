@@ -177,6 +177,7 @@ def load_reside_scene_split(
     test_count: int = 100,
     seed: int = 42,
     manifest_path: str = "split_manifest.json",
+    img_size: int = 256,
 ) -> Tuple[List[np.ndarray], List[np.ndarray], List[float], List[np.ndarray], List[np.ndarray], List[float]]:
     """
     Scene-level train/test split for RESIDE-ITS to prevent data leakage.
@@ -252,6 +253,9 @@ def load_reside_scene_split(
             if h_img is None or c_img is None or h_img.ndim != 3 or c_img.ndim != 3 or h_img.shape[:2] != c_img.shape[:2]:
                 invalid += 1
                 continue
+            if img_size:
+                h_img = cv2.resize(h_img, (img_size, img_size), interpolation=cv2.INTER_AREA)
+                c_img = cv2.resize(c_img, (img_size, img_size), interpolation=cv2.INTER_AREA)
             h_list.append(cv2.cvtColor(h_img, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0)
             c_list.append(cv2.cvtColor(c_img, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0)
             b_list.append(b_val)
