@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GUSL-Dehaze | Green Learning Image Dehazing Studio</title>
+  <meta name="description" content="Interactive testing playground for GUSL-Dehaze: Green U-Shaped Learning for Image Dehazing with XGBoost and PixelHop">
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  
+  <!-- Stylesheet -->
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <!-- Ambient background glow elements -->
+  <div class="ambient-glow glow-1"></div>
+  <div class="ambient-glow glow-2"></div>
+  <div class="ambient-glow glow-3"></div>
+
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="header-left">
+        <div class="logo-badge">
+          <span class="logo-leaf">🌿</span>
+          <span class="logo-text">GUSL<span class="gradient-text">-Dehaze</span></span>
+        </div>
+        <div class="tagline">Green U-Shaped Learning Studio &middot; Non-Deep-Learning</div>
+      </div>
+      <div class="header-right">
+        <div class="model-select-wrapper">
+          <label for="modelSelect" class="model-label">Active Checkpoint:</label>
+          <select id="modelSelect" class="model-dropdown">
+            <option value="" disabled selected>Loading models...</option>
+          </select>
+        </div>
+        <div class="status-pill ready" id="systemStatus">
+          <span class="pulse-dot"></span>
+          <span id="statusText">Model Ready</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- Top Section: Presets & Upload -->
+      <section class="controls-card glass-panel">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">1. Select Input Hazy Image</h2>
+            <p class="section-subtitle">Choose a preloaded benchmark sample from RESIDE/SOTS, or drag & drop your own photo.</p>
+          </div>
+        </div>
+
+        <!-- Preset Samples Gallery -->
+        <div class="presets-section">
+          <div class="presets-label">⚡ Benchmark Presets (1-Click Test):</div>
+          <div class="presets-carousel" id="presetGallery">
+            <div class="preset-loading">Loading presets...</div>
+          </div>
+        </div>
+
+        <!-- Custom Upload Dual Dropzone -->
+        <div class="upload-grid">
+          <!-- Hazy Image Input -->
+          <div class="dropzone-box" id="hazyDropzone">
+            <input type="file" id="hazyFileInput" accept="image/*" class="file-input-hidden">
+            <div class="dropzone-content" id="hazyDropzoneContent">
+              <div class="upload-icon">☁️</div>
+              <div class="upload-heading">Upload Hazy Image</div>
+              <div class="upload-sub">Drag & drop or click to browse</div>
+              <div class="upload-formats">PNG, JPG, JPEG, WEBP</div>
+            </div>
+            <div class="dropzone-preview-container hidden" id="hazyPreviewContainer">
+              <img id="hazyPreviewImg" class="preview-thumb" alt="Hazy Preview">
+              <div class="preview-overlay">
+                <span class="preview-tag">Hazy Input</span>
+                <button type="button" class="btn-clear" id="btnClearHazy" title="Remove">&times;</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Optional Clear Ground Truth Input -->
+          <div class="dropzone-box optional-box" id="clearDropzone">
+            <input type="file" id="clearFileInput" accept="image/*" class="file-input-hidden">
+            <div class="dropzone-content" id="clearDropzoneContent">
+              <div class="upload-icon">✨</div>
+              <div class="upload-heading">Ground Truth Clear <span class="badge-optional">Optional</span></div>
+              <div class="upload-sub">Upload ground truth to calculate live PSNR & SSIM</div>
+              <div class="upload-formats">Required only for quantitative benchmark</div>
+            </div>
+            <div class="dropzone-preview-container hidden" id="clearPreviewContainer">
+              <img id="clearPreviewImg" class="preview-thumb" alt="Clear Preview">
+              <div class="preview-overlay">
+                <span class="preview-tag">Ground Truth</span>
+                <button type="button" class="btn-clear" id="btnClearClear" title="Remove">&times;</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dehaze CTA Button -->
+        <div class="cta-actions">
+          <button id="btnDehaze" class="btn-primary" disabled>
+            <span class="btn-icon">⚡</span>
+            <span class="btn-text">Execute GUSL-Dehaze Pipeline</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Results Studio (Shown when processed) -->
+      <section class="results-card glass-panel hidden" id="resultsSection">
+        <div class="results-header">
+          <div class="results-title-group">
+            <h2 class="section-title">2. Dehazing Results & Inspection</h2>
+            <div class="latency-badge" id="latencyBadge">⚡ Latency: 0.0 ms</div>
+          </div>
+          <div class="view-toggles">
+            <button class="toggle-btn active" id="btnSliderView">Split Slider</button>
+            <button class="toggle-btn" id="btnSideView">Side-by-Side</button>
+            <button class="toggle-btn" id="btnPipelineView">Green Pipeline Maps</button>
+          </div>
+        </div>
+
+        <!-- Metrics Dashboard -->
+        <div class="metrics-dashboard hidden" id="metricsRow">
+          <div class="metric-card">
+            <div class="metric-label">Dehazed PSNR</div>
+            <div class="metric-value psnr-val" id="metricDehazedPsnr">-- dB</div>
+            <div class="metric-delta" id="metricPsnrGain">+0.00 dB gain</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Structural Similarity (SSIM)</div>
+            <div class="metric-value ssim-val" id="metricDehazedSsim">--</div>
+            <div class="metric-delta" id="metricSsimGain">+0.0000 gain</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Mean Squared Error (MSE)</div>
+            <div class="metric-value" id="metricMse">--</div>
+            <div class="metric-delta">Pixel residual error</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Adaptive Factor &omega;</div>
+            <div class="metric-value" id="metricOmega">--</div>
+            <div class="metric-delta">Module 1 Random Forest</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Atmospheric Light A</div>
+            <div class="metric-value font-mono" id="metricLight">--</div>
+            <div class="metric-delta">Estimated (R, G, B) vector</div>
+          </div>
+        </div>
+
+        <!-- View 1: Interactive Before/After Split Slider -->
+        <div class="view-container" id="sliderViewContainer">
+          <div class="slider-wrapper" id="comparisonSlider">
+            <img id="sliderImgAfter" class="slider-img slider-img-after" alt="Dehazed Restored Output">
+            <div class="slider-overlay" id="sliderOverlay">
+              <img id="sliderImgBefore" class="slider-img slider-img-before" alt="Hazy Input">
+              <span class="slider-label label-before">Hazy Input</span>
+            </div>
+            <span class="slider-label label-after">GUSL-Dehaze (Restored)</span>
+            <div class="slider-handle" id="sliderHandle">
+              <div class="handle-line"></div>
+              <div class="handle-circle">
+                <span class="arrow-left">&#10094;</span>
+                <span class="arrow-right">&#10095;</span>
+              </div>
+              <div class="handle-line"></div>
+            </div>
+          </div>
+          <div class="slider-hint">⇄ Drag slider across the image to examine edge-by-edge texture recovery</div>
+        </div>
+
+        <!-- View 2: Side-by-Side View -->
+        <div class="view-container hidden" id="sideViewContainer">
+          <div class="side-by-side-grid" id="sideGrid">
+            <div class="side-card">
+              <div class="side-card-title">Hazy Input</div>
+              <div class="side-img-wrapper">
+                <img id="sideImgHazy" alt="Hazy Input">
+              </div>
+            </div>
+            <div class="side-card highlight-card">
+              <div class="side-card-title">🌿 GUSL-Dehaze Output (Ours)</div>
+              <div class="side-img-wrapper">
+                <img id="sideImgDehazed" alt="GUSL-Dehaze Output">
+              </div>
+            </div>
+            <div class="side-card hidden" id="sideCardClear">
+              <div class="side-card-title">Ground Truth Clear</div>
+              <div class="side-img-wrapper">
+                <img id="sideImgClear" alt="Ground Truth Clear">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- View 3: Green Learning Pipeline Decomposition -->
+        <div class="view-container hidden" id="pipelineViewContainer">
+          <div class="pipeline-flow-header">
+            <h3>Under the Hood: 4-Stage Green Learning Decomposition</h3>
+            <p>Non-deep-learning physics priors combined with multiscale representation and tree ensembles.</p>
+          </div>
+          <div class="pipeline-grid">
+            <div class="pipeline-card">
+              <div class="pipeline-card-badge">Step 1</div>
+              <h4>Dark Channel Prior</h4>
+              <p>Minimum intensity in local neighborhoods across RGB channels.</p>
+              <div class="pipeline-img-box">
+                <img id="mapDarkChannel" alt="Dark Channel Prior Map">
+              </div>
+            </div>
+            <div class="pipeline-card">
+              <div class="pipeline-card-badge">Step 2</div>
+              <h4>Refined Transmission Map t(x)</h4>
+              <p>Edge-preserving guided filter preserves razor-sharp boundaries.</p>
+              <div class="pipeline-img-box">
+                <img id="mapTransmission" alt="Transmission Map">
+              </div>
+            </div>
+            <div class="pipeline-card">
+              <div class="pipeline-card-badge">Step 3</div>
+              <h4>Preliminary Radiance J_dcp</h4>
+              <p>Coarse scene radiance acting as high-frequency skip baseline.</p>
+              <div class="pipeline-img-box">
+                <img id="mapPreliminaryDcp" alt="Preliminary Radiance">
+              </div>
+            </div>
+            <div class="pipeline-card highlight-card">
+              <div class="pipeline-card-badge green-badge">Step 4</div>
+              <h4>Final Multiscale U-XGBoost &Delta;y</h4>
+              <p>Multiscale Saab & PixelHop features + tree residual compensation.</p>
+              <div class="pipeline-img-box">
+                <img id="mapFinalDehazed" alt="Final Dehazed Output">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Download Actions -->
+        <div class="download-bar">
+          <a id="btnDownload" class="btn-download" download="gusl_dehazed.png">
+            <span>💾 Download Dehazed Image (Full Quality)</span>
+          </a>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+      <div>GUSL-Dehaze &middot; Movaheddrad et al. (2025) &middot; Green U-Shaped Learning for Image Dehazing</div>
+    </footer>
+  </div>
+
+  <!-- App Script -->
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

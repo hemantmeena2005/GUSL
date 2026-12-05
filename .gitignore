@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.pkl
+*.tar.gz
+.DS_Store
+.venv/
+split_manifest.json
