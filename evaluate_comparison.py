@@ -179,13 +179,28 @@ def main():
     parser.add_argument("--proposed", type=str, default="gusl_grid_proposed_1500.pkl")
     parser.add_argument("--data_dir", type=str, default="its")
     parser.add_argument("--num_test", type=int, default=100)
+    parser.add_argument("--manifest", type=str, default="split_manifest.json", help="Path to scene-level split manifest")
     parser.add_argument("--prefix", type=str, default="eval")
     args = parser.parse_args()
 
-    hazy_imgs, clear_imgs, _ = load_reside_pairs(args.data_dir, max_count=1500)
-    # Use held-out test split (last num_test images)
-    test_hazy = hazy_imgs[-args.num_test:]
-    test_clear = clear_imgs[-args.num_test:]
+    if args.manifest and os.path.exists(args.manifest):
+        with open(args.manifest, "r") as f:
+            manifest = json.load(f)
+        test_records = manifest.get("test", [])[:args.num_test]
+        base_dir = args.data_dir if os.path.exists(args.data_dir) else manifest.get("data_dir", args.data_dir)
+        test_hazy, test_clear = [], []
+        for rec in test_records:
+            h_img = cv2.imread(os.path.join(base_dir, rec["hazy"]))
+            c_img = cv2.imread(os.path.join(base_dir, rec["clear"]))
+            if h_img is not None and c_img is not None:
+                test_hazy.append(cv2.cvtColor(h_img, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0)
+                test_clear.append(cv2.cvtColor(c_img, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0)
+        print(f"Loaded {len(test_hazy)} held-out test pairs from manifest: {args.manifest}")
+    else:
+        hazy_imgs, clear_imgs, _ = load_reside_pairs(args.data_dir, max_count=1500)
+        # Use held-out test split (last num_test images)
+        test_hazy = hazy_imgs[-args.num_test:]
+        test_clear = clear_imgs[-args.num_test:]
 
     run_benchmark(
         baseline_path=args.baseline,
