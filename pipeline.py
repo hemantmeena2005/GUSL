@@ -301,7 +301,9 @@ class GUSLDehazePipeline:
 
     def save(self, file_path: str):
         """Save pipeline to disk."""
-        os.makedirs(os.path.dirname(file_path), exist_ok=True)
+        parent_dir = os.path.dirname(file_path)
+        if parent_dir:
+            os.makedirs(parent_dir, exist_ok=True)
         with open(file_path, "wb") as f:
             pickle.dump(self, f)
 
