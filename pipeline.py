@@ -106,7 +106,7 @@ class GUSLDehazePipeline:
 
         print("=== Step 3: Fitting Module 2 (PixelHop Representation Learning) ===")
         # Fit PixelHop on hazy images
-        self.pixelhop.fit(hazy_256, max_patches_per_img=300)
+        self.pixelhop.fit(hazy_256[:min(500, len(hazy_256))], max_patches_per_img=300)
 
         # Multi-scale representations: scales [32, 64, 128, 256]
         # PixelHop hops output: Hop3 (32x32), Hop2 (64x64), Hop1 (128x128)
